@@ -6,6 +6,8 @@ import healthRoutes from './routes/healthRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import contentRoutes from './routes/contentRoutes.js';
 import connectDB from './config/db.js';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerSpec } from './config/swagger.js';
 
 // Load environment variables
 dotenv.config();
@@ -22,6 +24,9 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/content', contentRoutes);
+
+// Swagger Documentation Route
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Basic route
 app.get('/', (req, res) => {
