@@ -3,6 +3,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { errorHandler } from './middlewares/errorMiddleware.js';
 import healthRoutes from './routes/healthRoutes.js';
+import productRoutes from './routes/productRoutes.js';
+import contentRoutes from './routes/contentRoutes.js';
 import connectDB from './config/db.js';
 
 // Load environment variables
@@ -18,6 +20,8 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes declaration
 app.use('/api/v1/health', healthRoutes);
+app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/content', contentRoutes);
 
 // Basic route
 app.get('/', (req, res) => {
