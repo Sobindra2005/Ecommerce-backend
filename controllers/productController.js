@@ -7,21 +7,36 @@ import { Product } from '../models/product.model.js';
 // @route   GET /api/v1/products
 // @access  Public
 export const getProducts = asyncHandler(async (req, res) => {
-    const { keyword, category, brand, sort, page = 1, limit = 12 } = req.query;
+    const { keyword, category, brand, sort, page = 1, limit = 12, minPrice, maxPrice, sizes } = req.query;
 
-    const query = { isActive: true };
+    const baseQuery = { isActive: true };
 
     // Search by keyword in name or tags
     if (keyword) {
-        query.$or = [
+        baseQuery.$or = [
             { name: { $regex: keyword, $options: 'i' } },
             { tags: { $regex: keyword, $options: 'i' } }
         ];
     }
 
     // Filter by Category or Brand
-    if (category) query.category = category;
-    if (brand) query.brand = brand;
+    if (category) baseQuery.category = category;
+    if (brand) baseQuery.brand = brand;
+
+    // Filter by Price Range
+    if (minPrice || maxPrice) {
+        baseQuery.basePrice = {};
+        if (minPrice) baseQuery.basePrice.$gte = Number(minPrice);
+        if (maxPrice) baseQuery.basePrice.$lte = Number(maxPrice);
+    }
+
+    const query = { ...baseQuery };
+
+    // Filter by Sizes
+    if (sizes) {
+        const sizeArray = sizes.split(',');
+        query['variants.attributes.Size'] = { $in: sizeArray };
+    }
 
     // Sorting Logic
     let sortOption = { createdAt: -1 }; // Default: New Arrivals
@@ -49,12 +64,28 @@ export const getProducts = asyncHandler(async (req, res) => {
 
     const total = await Product.countDocuments(query);
 
+    // Compute size facets based on base query (excluding size filters)
+    const sizeFacets = await Product.aggregate([
+        { $match: baseQuery },
+        { $unwind: "$variants" },
+        { $group: { _id: { productId: "$_id", size: "$variants.attributes.Size" } } },
+        { $group: { _id: "$_id.size", count: { $sum: 1 } } }
+    ]);
+
+    const sizeCounts = { XS: 0, S: 0, M: 0, L: 0, XL: 0 };
+    sizeFacets.forEach(facet => {
+        if (facet._id) {
+            sizeCounts[facet._id.toUpperCase()] = facet.count;
+        }
+    });
+
     return res.status(200).json(
         new ApiResponse(200, {
             products: optimizedProducts,
             page: Number(page),
             pages: Math.ceil(total / Number(limit)),
-            total
+            total,
+            sizeCounts
         }, "Products fetched successfully")
     );
 });
